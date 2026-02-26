@@ -1,0 +1,64 @@
+# DICOM Redactor Configuration
+
+input:
+  directory: "input"
+  recursive: true
+  file_pattern: "*.dcm"
+
+output:
+  directory: "output"
+  preserve_structure: true
+  overwrite: false
+
+redaction:
+  # Fields to remove completely
+  remove_fields:
+    - PatientName
+    - PatientID
+    - PatientBirthDate
+    - PatientSex
+    - PatientAge
+    - PatientAddress
+    - ReferringPhysicianName
+    - PerformingPhysicianName
+    - OperatorsName
+    - InstitutionName
+    - StationName
+    - StudyID
+    - AccessionNumber
+
+  # Fields to shift dates (for temporal anonymization)
+  date_shift_fields:
+    - StudyDate
+    - SeriesDate
+    - AcquisitionDate
+    - ContentDate
+    - PatientBirthDate
+
+  # Fields to replace with placeholder
+  replace_fields:
+    PatientName: "ANONYMIZED"
+    InstitutionName: "ANONYMOUS"
+    StationName: "STATION_01"
+
+  # Pixel data redaction
+  pixel_redaction:
+    enabled: true
+    method: "blackout"  # Options: blackout, noise, remove
+    burned_annotations: true
+
+uid:
+  # Map original UIDs to new ones for consistency
+  map_uids: true
+  preserve_structure: true  # Keep same UID root but regenerate suffix
+
+logging:
+  level: "INFO"
+  file: "logs/redaction.log"
+  console: true
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+processing:
+  batch_size: 10
+  workers: 4
+  skip_invalid: true
