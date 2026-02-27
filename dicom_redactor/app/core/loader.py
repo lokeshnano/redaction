@@ -1,36 +1,68 @@
-import os
 from pathlib import Path
-from typing import List, Optional
+from collections import defaultdict
 import pydicom
-from pydicom import dcmread
-from pydicom.dataset import Dataset
+from pydicom.errors import InvalidDicomError
 
 
-class DicomLoader:
-    def __init__(
-        self, input_dir: str, recursive: bool = True, file_pattern: str = "*.dcm"
-    ):
-        self.input_dir = Path(input_dir)
-        self.recursive = recursive
-        self.file_pattern = file_pattern
+class DICOMStudyLoader:
+    def __init__(self, folder_path: str):
+        self.folder_path = Path(folder_path)
+        self.studies = defaultdict(lambda: defaultdict(list))
+        self.errors = []
 
-    def load_file(self, filepath: str) -> Optional[Dataset]:
-        try:
-            return dcmread(filepath, force=True)
-        except Exception as e:
-            return None
+    def load(self):
+        print("Loading DICOM studies from:", self.folder_path)
+        if not self.folder_path.exists():
+            raise FileNotFoundError(f"{self.folder_path} not found")
 
-    def load_directory(self) -> List[Dataset]:
-        datasets = []
-        pattern = "**/*.dcm" if self.recursive else "*.dcm"
+        for file in self.folder_path.rglob("*"):
+            if not file.is_file() or file.suffix.lower() != ".dcm":
+                continue
 
-        for filepath in self.input_dir.glob(pattern):
-            ds = self.load_file(str(filepath))
-            if ds is not None:
-                datasets.append(ds)
+            try:
+                ds = pydicom.dcmread(file, force=True)
 
-        return datasets
+                study_uid = getattr(ds, "StudyInstanceUID", None)
+                # print(f"Processing file: {file.name}, Study UID: {study_uid}")
+                series_uid = getattr(ds, "SeriesInstanceUID", None)
+                # print(f"Processing file: {file.name}, Series UID: {series_uid}")
 
-    def get_file_paths(self) -> List[Path]:
-        pattern = "**/*.dcm" if self.recursive else "*.dcm"
-        return list(self.input_dir.glob(pattern))
+                if not study_uid or not series_uid:
+                    self.errors.append((file.name, "Missing UID"))
+                    continue
+
+                # Validate pixel data existence
+                if "PixelData" not in ds:
+                    self.errors.append((file.name, "No Pixel Data"))
+                    continue
+
+                self.studies[study_uid][series_uid].append({
+                    "path": file,
+                    "dataset": ds
+                })
+
+            except InvalidDicomError:
+                self.errors.append((file.name, "Invalid DICOM"))
+            except Exception as e:
+                self.errors.append((file.name, str(e)))
+
+        return self.studies
+
+    def summary(self):
+        total_studies = len(self.studies)
+        # print(f"Total studies loaded: {self.studies}")
+        total_series = sum(len(s) for s in self.studies.values())
+        # print(f"Total series loaded: {self.studies}")
+        total_images = sum(
+            len(images)
+            for study in self.studies.values()
+            for images in study.values()
+        )
+        print(f"Total images loaded: {total_images}")
+
+        return {
+            "studies": total_studies,
+            "series": total_series,
+            "images": total_images,
+            "errors": len(self.errors)
+        }

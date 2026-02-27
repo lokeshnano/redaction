@@ -1,12 +1,12 @@
 # DICOM Redactor Configuration
 
 input:
-  directory: "input"
+  directory: "C:\\Lokessh\\How_to_do_everything\\dicom_files\\dicom_files"
   recursive: true
   file_pattern: "*.dcm"
 
 output:
-  directory: "output"
+  directory: "C:\\Lokessh\\How_to_do_everything\\road_to_prod\\redaction\\dicom_redactor\\output"
   preserve_structure: true
   overwrite: false
 
